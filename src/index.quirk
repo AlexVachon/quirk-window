@@ -69,6 +69,9 @@ extern define rect_raw(h: Int, x: Int, y: Int, w: Int, hh: Int, color: Int, fill
 extern define line_raw(h: Int, x1: Int, y1: Int, x2: Int, y2: Int, color: Int) -> void
 extern define point_raw(h: Int, x: Int, y: Int, color: Int) -> void
 extern define circle_raw(h: Int, cx: Int, cy: Int, r: Int, color: Int, fill: Int) -> void
+extern define round_rect_raw(h: Int, x: Double, y: Double, w: Double, hh: Double, radius: Double, color: Int, width: Double) -> void
+extern define smooth_circle_raw(h: Int, cx: Double, cy: Double, r: Double, color: Int, width: Double) -> void
+extern define smooth_line_raw(h: Int, x1: Double, y1: Double, x2: Double, y2: Double, color: Int, width: Double) -> void
 extern define text_raw(h: Int, text: String, x: Int, y: Int, color: Int, scale: Int) -> void
 extern define present_raw(h: Int) -> void
 extern define size_raw(h: Int) -> List
@@ -619,6 +622,35 @@ struct Window {
         f := 0
         if fill { f = 1 }
         circle_raw(self._h, cx, cy, radius, color, f)
+    }
+
+    ---
+    A rectangle with rounded corners, smooth (its edges blended, not
+    stepped): `radius` the corners' (0: square; half the height: a pill);
+    filled, or (`fill=false`) its border `width` wide, inside it.
+    Coordinates in logical pixels, fractions allowed: at high DPI a
+    fraction lands on its own physical pixel.
+    @example win.round_rect(10, 10, 120, 32, 16, window.hex("#2ea043"))
+    ---
+    define round_rect(self, x: Double, y: Double, width: Double, height: Double, radius: Double, color: Int,
+                      fill: Bool = true, border: Double = 1.0) -> void {
+        round_rect_raw(self._h, x, y, width, height, radius, color, fill ? 0.0 : border)
+    }
+
+    ---
+    A smooth circle around (cx, cy): filled, or (`fill=false`) a ring
+    `border` wide inside its radius. Fractions allowed.
+    ---
+    define smooth_circle(self, cx: Double, cy: Double, radius: Double, color: Int, fill: Bool = true, border: Double = 1.0) -> void {
+        smooth_circle_raw(self._h, cx, cy, radius, color, fill ? 0.0 : border)
+    }
+
+    ---
+    A smooth line `width` wide (square ends) from (x1, y1) to (x2, y2): any
+    angle, fractions allowed — a 1.5 px line at 150% is 1.5 physical pixels.
+    ---
+    define smooth_line(self, x1: Double, y1: Double, x2: Double, y2: Double, color: Int, width: Double = 1.0) -> void {
+        smooth_line_raw(self._h, x1, y1, x2, y2, color, width)
     }
 
     ---

@@ -566,3 +566,82 @@ define test_pointer() -> void {
     test.assert_eq(win.pointer(), "hand")
     win.close()
 }
+
+// Smooth shapes: solid inside, nothing outside, corners cut round, edges
+// blended (a pixel half covered is a colour between) — at any scale.
+define _grey(c: Int) -> Int {
+    return c % 256                                     // (the blue channel of a grey)
+}
+
+define test_round_rect() -> void {
+    if not window.available() { return }
+    w := open_headless("rr", 120, 80)
+    w.clear(window.black())
+    w.round_rect(10, 10, 100, 40, 12, window.white())
+    test.assert_eq(w.pixel(60, 30), 0xFFFFFF)                 // (inside)
+    test.assert_eq(w.pixel(12, 30), 0xFFFFFF)                 // (the straight left side)
+    test.assert_eq(w.pixel(60, 11), 0xFFFFFF)                 // (the straight top)
+    test.assert_eq(w.pixel(10, 10), 0)                        // (the corner cut away)
+    test.assert_eq(w.pixel(5, 30), 0)                         // (outside)
+    test.assert_eq(w.pixel(60, 55), 0)
+    // A half-pixel edge: x = 10.5 covers half of column 10.
+    w.clear(window.black())
+    w.round_rect(10.5, 10, 50, 20, 0, window.white())
+    if w.scale() == 1.0 {
+        g := _grey(w.pixel(10, 20))
+        test.assert_true(g > 100 and g < 155, "half covered: " + String(g))
+        test.assert_eq(w.pixel(11, 20), 0xFFFFFF)
+    }
+    // The border only, 2 px wide, inside the box.
+    w.clear(window.black())
+    w.round_rect(10, 10, 100, 40, 8, window.white(), fill=false, border=2)
+    test.assert_eq(w.pixel(60, 10), 0xFFFFFF)
+    test.assert_eq(w.pixel(60, 11), 0xFFFFFF)
+    test.assert_eq(w.pixel(60, 30), 0)                        // (the middle stays empty)
+    test.assert_eq(w.pixel(109, 30), 0xFFFFFF)                // (the right side)
+    w.close()
+}
+
+define test_smooth_circle_and_line() -> void {
+    if not window.available() { return }
+    w := open_headless("sc", 100, 100)
+    w.clear(window.black())
+    w.smooth_circle(50, 50, 20, window.white())
+    test.assert_eq(w.pixel(50, 50), 0xFFFFFF)
+    test.assert_eq(w.pixel(50, 32), 0xFFFFFF)
+    test.assert_eq(w.pixel(34, 34), 0)                        // (outside the round, inside its box: 21.9 from the centre)
+    if w.scale() == 1.0 {
+        // On the edge, a blend: the pixel that the circle's line crosses.
+        g := _grey(w.pixel(66, 61))                            // (its centre 20.1 from the circle's: 0.4 covered)
+        test.assert_true(g > 0 and g < 255, "edge: " + String(g))
+    }
+    // A ring.
+    w.clear(window.black())
+    w.smooth_circle(50, 50, 20, window.white(), fill=false, border=3)
+    test.assert_eq(w.pixel(50, 31), 0xFFFFFF)
+    test.assert_eq(w.pixel(50, 50), 0)
+    // Lines: a level one 2 px wide, a slanted one.
+    w.clear(window.black())
+    w.smooth_line(10, 20, 90, 20, window.white(), width=2)
+    test.assert_eq(w.pixel(50, 19), 0xFFFFFF)
+    test.assert_eq(w.pixel(50, 20), 0xFFFFFF)
+    test.assert_eq(w.pixel(50, 22), 0)
+    test.assert_eq(w.pixel(5, 20), 0)                         // (square ends: not past them)
+    w.smooth_line(10, 40, 90, 90, window.white(), width=3)
+    test.assert_eq(w.pixel(50, 65), 0xFFFFFF)                 // (on it)
+    test.assert_eq(w.pixel(50, 80), 0)                        // (beside it)
+    w.close()
+}
+
+// Clipping holds for smooth shapes too (they draw in physical pixels).
+define test_smooth_shapes_clipped() -> void {
+    if not window.available() { return }
+    w := open_headless("clip", 100, 60)
+    w.clear(window.black())
+    w.clip(0, 0, 50, 60)
+    w.round_rect(10, 10, 80, 40, 6, window.white())
+    w.unclip()
+    test.assert_eq(w.pixel(30, 30), 0xFFFFFF)
+    test.assert_eq(w.pixel(70, 30), 0)                        // (past the clip)
+    w.close()
+}
