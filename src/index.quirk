@@ -90,6 +90,8 @@ extern define state_raw(h: Int) -> Int
 extern define hit_at_raw(h: Int, x: Int, y: Int) -> Int
 extern define inset_raw(h: Int) -> List
 extern define set_opacity_raw(h: Int, opacity: Double) -> Bool
+extern define set_zoom_raw(h: Int, zoom: Double) -> Bool
+extern define zoom_raw(h: Int) -> Double
 extern define pixel_raw(h: Int, x: Int, y: Int) -> Int
 extern define save_bmp_raw(h: Int, path: String) -> Int
 extern define image_load_raw(h: Int, path: String) -> Int
@@ -885,6 +887,22 @@ struct Window {
     ---
     define set_opacity(self, opacity: Double) -> Bool {
         return set_opacity_raw(self._h, opacity)
+    }
+
+    ---
+    Zoom (an editor's Ctrl+= / Ctrl+-): everything drawn `zoom` times as
+    big, 0.25 to 8 (1: normal). The window keeps its size, so its logical
+    `width()` / `height()` shrink by as much: a "resize" event follows, to
+    lay out again. Text is drawn sharp at the new size. On top of
+    QUIRK_UI_SCALE. False where the renderer can't scale.
+    ---
+    define set_zoom(self, zoom: Double) -> Bool {
+        return set_zoom_raw(self._h, zoom)
+    }
+
+    --- The zoom `set_zoom` gave (1.0: none). ---
+    define zoom(self) -> Double {
+        return zoom_raw(self._h)
     }
 
     --- The colour (0xRRGGBB, opaque) of pixel (x, y) in what's been drawn — mostly for tests. ---

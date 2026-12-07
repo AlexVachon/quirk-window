@@ -369,6 +369,30 @@ define test_scale_keeps_logical_pixels() -> void {
     w.close()
 }
 
+// Zoom: everything twice as big in the same window — the logical size
+// halves, a resize event says so, a rect covers twice the pixels; back to 1.
+define test_zoom() -> void {
+    if not window.available() { return }
+    w := open_headless("zoom", 80, 60)
+    test.assert_eq(w.zoom(), 1.0)
+    test.assert_true(w.set_zoom(2.0))
+    test.assert_eq(w.zoom(), 2.0)
+    test.assert_eq(w.width(), 40)
+    test.assert_eq(w.height(), 30)
+    got := false
+    for e in w.events() {
+        if e.kind == "resize" and e.width == 40 and e.height == 30 { got = true }
+    }
+    test.assert_true(got)
+    w.clear(window.black())
+    w.rect(5, 5, 10, 10, window.white(), fill=true)
+    test.assert_eq(w.pixel(14, 14), 0xFFFFFF)
+    test.assert_eq(w.pixel(15, 15), 0)
+    w.set_zoom(1.0)
+    test.assert_eq(w.width(), 80)
+    w.close()
+}
+
 // IME: a composition arrives as "compose" events (text, cursor, selected
 // length), then the result as "text".
 define test_ime_compose_then_text() -> void {
