@@ -92,6 +92,15 @@ extern define inset_raw(h: Int) -> List
 extern define set_opacity_raw(h: Int, opacity: Double) -> Bool
 extern define set_zoom_raw(h: Int, zoom: Double) -> Bool
 extern define zoom_raw(h: Int) -> Double
+extern define set_size_raw(h: Int, width: Int, height: Int) -> Int
+extern define position_raw(h: Int) -> List
+extern define move_raw(h: Int, x: Int, y: Int, center: Int) -> Int
+extern define set_size_limits_raw(h: Int, min_w: Int, min_h: Int, max_w: Int, max_h: Int) -> Int
+extern define set_fullscreen_raw(h: Int, on: Int) -> Int
+extern define set_on_top_raw(h: Int, on: Int) -> Int
+extern define set_resizable_raw(h: Int, on: Int) -> Int
+extern define frame_state_raw(h: Int) -> Int
+extern define display_raw(h: Int) -> Int
 extern define pixel_raw(h: Int, x: Int, y: Int) -> Int
 extern define save_bmp_raw(h: Int, path: String) -> Int
 extern define image_load_raw(h: Int, path: String) -> Int
@@ -890,6 +899,83 @@ struct Window {
     }
 
     ---
+    Resize it to `width` x `height` (logical pixels, as `width()` counts),
+    kept within `set_size_limits`. A "resize" event follows. False where
+    it can't.
+    ---
+    define set_size(self, width: Int, height: Int) -> Bool {
+        return set_size_raw(self._h, width, height) == 1
+    }
+
+    --- [x, y]: its top-left corner on the screen (the screen's pixels). ---
+    define position(self) -> List {
+        return position_raw(self._h)
+    }
+
+    --- Move its top-left corner to (x, y) on the screen. ---
+    define move(self, x: Int, y: Int) -> Bool {
+        return move_raw(self._h, x, y, 0) == 1
+    }
+
+    --- Centre it on its display. ---
+    define center(self) -> Bool {
+        return move_raw(self._h, 0, 0, 1) == 1
+    }
+
+    ---
+    The least and the most the user can resize it to, logical pixels; 0:
+    no limit. A window already outside them is brought inside.
+    @example w.set_size_limits(min_width=480, min_height=320)
+    ---
+    define set_size_limits(self, min_width: Int = 0, min_height: Int = 0, max_width: Int = 0, max_height: Int = 0) -> Bool {
+        return set_size_limits_raw(self._h, min_width, min_height, max_width, max_height) == 1
+    }
+
+    ---
+    Full screen on true (the desktop's resolution: no mode change), a
+    window again on false. A "resize" event follows.
+    ---
+    define set_fullscreen(self, on: Bool = true) -> Bool {
+        return set_fullscreen_raw(self._h, on ? 1 : 0) == 1
+    }
+
+    --- True while full screen. ---
+    define fullscreen(self) -> Bool {
+        return (state_raw(self._h) / 4) % 2 == 1
+    }
+
+    ---
+    Kept over the other windows on true. False where the system can't
+    (SDL before 2.0.16, headless).
+    ---
+    define set_always_on_top(self, on: Bool = true) -> Bool {
+        return set_on_top_raw(self._h, on ? 1 : 0) == 1
+    }
+
+    --- True while kept over the other windows. ---
+    define always_on_top(self) -> Bool {
+        return frame_state_raw(self._h) % 2 == 1
+    }
+
+    ---
+    Whether the user can resize it (by its edges, or maximize it). False
+    if it didn't take (some window systems can't change it once open).
+    ---
+    define set_resizable(self, on: Bool = true) -> Bool {
+        return set_resizable_raw(self._h, on ? 1 : 0) == 1
+    }
+
+    --- True if the user can resize it. ---
+    define resizable(self) -> Bool {
+        return (frame_state_raw(self._h) / 2) % 2 == 1
+    }
+
+    --- The display it's (mostly) on: an index into `window.displays()`. ---
+    define display(self) -> Int {
+        return display_raw(self._h)
+    }
+
+    ---
     Zoom (an editor's Ctrl+= / Ctrl+-): everything drawn `zoom` times as
     big, 0.25 to 8 (1: normal). The window keeps its size, so its logical
     `width()` / `height()` shrink by as much: a "resize" event follows, to
@@ -967,10 +1053,17 @@ Open a window `width` x `height` pixels, centred on the screen.
 @param headless  no display at all (CI, servers): an off-screen window
                  for drawing and screenshots. Applies from the first
                  window opened.
+@param min_width, min_height, max_width, max_height  the least and most
+                 the user can resize it to (0: no limit); `set_size_limits`
+@param maximized open maximized
+@param fullscreen open full screen; `set_fullscreen`
+@param always_on_top kept over other windows; `set_always_on_top`
 @throws WindowError when it can't be opened (no SDL2, no display...).
 @example w := window.open("Paint", 800, 600, resizable=true)
 ---
-define open(title: String, width: Int, height: Int, resizable: Bool = false, hidden: Bool = false, vsync: Bool = true, headless: Bool = false, borderless: Bool = false) -> Window {
+define open(title: String, width: Int, height: Int, resizable: Bool = false, hidden: Bool = false, vsync: Bool = true, headless: Bool = false, borderless: Bool = false,
+             min_width: Int = 0, min_height: Int = 0, max_width: Int = 0, max_height: Int = 0,
+             maximized: Bool = false, fullscreen: Bool = false, always_on_top: Bool = false) -> Window {
     flags := 0
     if borderless { flags = flags + 16 }
     if resizable { flags = flags + 1 }
@@ -979,7 +1072,14 @@ define open(title: String, width: Int, height: Int, resizable: Bool = false, hid
     if headless { flags = flags + 8 }
     h := open_raw(title, width, height, flags)
     if h < 0 { throw WindowError("window.open: " + error()) }
-    return Window(h, title)
+    w := Window(h, title)
+    if min_width > 0 or min_height > 0 or max_width > 0 or max_height > 0 {
+        w.set_size_limits(min_width=min_width, min_height=min_height, max_width=max_width, max_height=max_height)
+    }
+    if maximized { w.maximize() }
+    if fullscreen { w.set_fullscreen() }
+    if always_on_top { w.set_always_on_top() }
+    return w
 }
 
 --- Pause for `ms` milliseconds (other tasks run meanwhile). ---
@@ -1023,4 +1123,56 @@ bar). False before a window is open.
 ---
 define caps_lock() -> Bool {
     return caps_lock_raw() == 1
+}
+
+extern define display_count_raw() -> Int
+extern define display_bounds_raw(i: Int) -> List
+extern define display_name_raw(i: Int) -> String
+
+---
+A display (a screen): its box on the desktop and the part of it windows
+are given — `usable_*`, without the taskbar, dock or menu bar.
+---
+struct Display {
+    index: Int
+    name: String
+    x: Int
+    y: Int
+    width: Int
+    height: Int
+    usable_x: Int
+    usable_y: Int
+    usable_width: Int
+    usable_height: Int
+
+    define __init(self, index: Int) -> void {
+        self.index = index
+        self.name = display_name_raw(index)
+        b := display_bounds_raw(index)
+        self.x = b[0]
+        self.y = b[1]
+        self.width = b[2]
+        self.height = b[3]
+        self.usable_x = b[4]
+        self.usable_y = b[5]
+        self.usable_width = b[6]
+        self.usable_height = b[7]
+    }
+}
+
+---
+The displays (screens), the first one the main one. Empty before a window
+is opened.
+@example
+for d in window.displays() { print(d.name + ": " + d.width.str() + "x" + d.height.str()) }
+---
+define displays() -> List {
+    out := []
+    i := 0
+    n := display_count_raw()
+    while i < n {
+        out.append(Display(i))
+        i = i + 1
+    }
+    return out
 }

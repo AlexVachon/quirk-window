@@ -1,0 +1,108 @@
+// window 1.15.0: the window's frame — set_size, position / move / center,
+// set_size_limits, full screen, always on top, resizable, displays — and
+// open()'s options for them. Headless (SDL's dummy driver); skipped
+// (passes) without SDL2.
+use window
+use test
+
+define _resized(w: window.Window, width: Int, height: Int) -> Bool {
+    for e in w.events() {
+        if e.kind == "resize" and e.width == width and e.height == height { return true }
+    }
+    return false
+}
+
+define test_set_size() -> void {
+    if not window.available() { return }
+    w := window.open("size", 120, 80, headless=true)
+    test.assert_true(w.set_size(200, 150))
+    test.assert_eq(w.width(), 200)
+    test.assert_eq(w.height(), 150)
+    test.assert_true(_resized(w, 200, 150))
+    test.assert_false(w.set_size(0, 10))
+    w.close()
+}
+
+define test_move_and_center() -> void {
+    if not window.available() { return }
+    w := window.open("move", 100, 60, headless=true)
+    test.assert_true(w.move(40, 30))
+    test.assert_eq(w.position(), [40, 30])
+    test.assert_true(w.center())
+    d := window.displays()[w.display()]
+    p := w.position()
+    test.assert_eq(p[0], d.x + (d.width - 100) / 2)
+    test.assert_eq(p[1], d.y + (d.height - 60) / 2)
+    w.close()
+}
+
+define test_size_limits() -> void {
+    if not window.available() { return }
+    w := window.open("limits", 100, 60, headless=true, resizable=true)
+    // Already smaller than the least: brought up to it.
+    test.assert_true(w.set_size_limits(min_width=160, min_height=90))
+    test.assert_eq(w.width(), 160)
+    test.assert_eq(w.height(), 90)
+    test.assert_true(_resized(w, 160, 90))
+    w.set_size(400, 300)
+    // Bigger than the most: brought down to it, one side limited only.
+    test.assert_true(w.set_size_limits(max_width=300))
+    test.assert_eq(w.width(), 300)
+    test.assert_eq(w.height(), 300)
+    w.close()
+}
+
+define test_open_with_limits() -> void {
+    if not window.available() { return }
+    w := window.open("open limits", 100, 60, headless=true, min_width=200, min_height=120)
+    test.assert_eq(w.width(), 200)
+    test.assert_eq(w.height(), 120)
+    w.close()
+}
+
+define test_fullscreen() -> void {
+    if not window.available() { return }
+    w := window.open("full", 100, 60, headless=true)
+    test.assert_false(w.fullscreen())
+    test.assert_true(w.set_fullscreen())
+    test.assert_true(w.fullscreen())
+    test.assert_true(w.set_fullscreen(false))
+    test.assert_false(w.fullscreen())
+    w.close()
+}
+
+// Opened resizable or not; set_resizable true only when it took (SDL's
+// dummy driver can't change it once the window is made).
+define test_resizable() -> void {
+    if not window.available() { return }
+    w := window.open("fixed", 100, 60, headless=true)
+    test.assert_false(w.resizable())
+    test.assert_eq(w.set_resizable(), w.resizable())
+    w.close()
+    r := window.open("resizable", 100, 60, headless=true, resizable=true)
+    test.assert_true(r.resizable())
+    test.assert_eq(r.set_resizable(false), not r.resizable())
+    r.close()
+}
+
+// Headless, nothing is over or under it: false, and not on top.
+define test_always_on_top_headless() -> void {
+    if not window.available() { return }
+    w := window.open("top", 100, 60, headless=true, always_on_top=true)
+    test.assert_false(w.set_always_on_top())
+    test.assert_false(w.always_on_top())
+    w.close()
+}
+
+define test_displays() -> void {
+    if not window.available() { return }
+    w := window.open("displays", 100, 60, headless=true)
+    ds := window.displays()
+    test.assert_true(ds.length() >= 1)
+    d: window.Display = ds[0]
+    test.assert_eq(d.index, 0)
+    test.assert_true(d.width > 0 and d.height > 0)
+    test.assert_true(d.usable_width > 0 and d.usable_width <= d.width)
+    test.assert_true(w.display() >= 0 and w.display() < ds.length())
+    w.close()
+}
