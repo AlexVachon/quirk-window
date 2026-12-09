@@ -106,3 +106,15 @@ define test_displays() -> void {
     test.assert_true(w.display() >= 0 and w.display() < ds.length())
     w.close()
 }
+
+// window 1.16.0: on_close runs once, before it closes — its size still there.
+define test_on_close_before_closing() -> void {
+    if not window.available() { return }
+    w := window.open("on close", 150, 90, headless=true)
+    seen := []
+    w.on_close = fn() { seen.append(w.is_open()); seen.append(w.width()) }
+    w.close()
+    w.close()
+    test.assert_eq(seen, [true, 150])
+    test.assert_false(w.is_open())
+}

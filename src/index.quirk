@@ -522,10 +522,14 @@ show the frame; drawing starts from what the last frame left unless you
 `clear` first.
   `keep_open`  — set true to handle "close" events yourself (e.g. "save
                  changes?") instead of closing at once
+  `on_close`   — optional `fn()` run once just before it closes (`close()`,
+                 or its close button): its size and place can still be
+                 read (to open there next time)
 ---
 struct Window {
     title: String
     keep_open: Bool
+    on_close: Callable
     _h: Int
     _mx: Int
     _my: Int
@@ -537,6 +541,7 @@ struct Window {
         self._h = h
         self.title = title
         self.keep_open = false
+        self.on_close = null
         self._mx = 0
         self._my = 0
         self._keys = {}
@@ -552,6 +557,11 @@ struct Window {
     --- Close the window. Further drawing is ignored. ---
     define close(self) -> void {
         if self._h >= 0 {
+            if self.on_close != null {
+                f := self.on_close
+                self.on_close = null
+                f()
+            }
             close_raw(self._h)
             self._h = -1
         }

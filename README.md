@@ -45,6 +45,7 @@ window.run(window.open("Follow the mouse", 800, 600), frame)
 | `w.clear`, `rect`, `line`, `point`, `circle`, `text`, `image` | Drawing; `present()` shows the frame. `image(img, x, y, width=, height=, src_x=, src_y=, src_w=, src_h=, alpha=)` scales, crops (sprite sheets) and fades |
 | `w.load_image(path)` | An `Image` from PNG (with transparency), JPEG, BMP, GIF (first frame) or TGA |
 | `w.width()`, `height()`, `mouse()`, `key_down(name)`, `set_title`, `close`, `is_open` | Window state |
+| `w.keep_open`, `w.on_close` | Handle the close button yourself ("save changes?"); `fn()` run just before it closes, its size and place still readable |
 | `w.set_size(width, height)`, `position()`, `move(x, y)`, `center()` | Its size (logical pixels; a `resize` event follows) and place on the screen |
 | `w.set_size_limits(min_width=, min_height=, max_width=, max_height=)` | How far the user can resize it (0: no limit) |
 | `w.minimize()`, `maximize()`, `restore()`, `set_fullscreen(on)`, `set_always_on_top(on)`, `set_resizable(on)` | Its state; `maximized()`, `minimized()`, `fullscreen()`, `always_on_top()`, `resizable()` read it back. Each `set_` is false where the system can't (always on top needs SDL 2.0.16) |
