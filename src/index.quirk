@@ -107,6 +107,9 @@ extern define image_load_raw(h: Int, path: String) -> Int
 extern define image_size_raw(img: Int) -> List
 extern define image_draw_raw(h: Int, img: Int, x: Int, y: Int, w: Int, hh: Int, sx: Int, sy: Int, sw: Int, sh: Int, alpha: Int) -> void
 extern define image_free_raw(img: Int) -> void
+extern define canvas_new_raw(h: Int, width: Int, height: Int) -> Int
+extern define canvas_target_raw(h: Int, img: Int, clear: Int) -> Int
+extern define canvas_gen_raw() -> Int
 extern define clip_raw(h: Int, x: Int, y: Int, w: Int, hh: Int) -> void
 extern define font_load_raw(path: String, size: Int, fallback: Int) -> Int
 extern define font_add_fallback_raw(f: Int, path: String) -> Int
@@ -511,6 +514,37 @@ struct Image {
     }
 }
 
+---
+An image to draw into (from `w.canvas(width, height)`): what doesn't change
+each frame — a minimap, a list's rows — drawn once with `w.draw_into(c)`
+... `w.draw_into(null)`, then drawn in the window with `w.image(c, x, y)`
+as often as it's needed. Its size is in the window's logical pixels; it
+holds the window's full resolution.
+`ok()` is false when what it holds was lost — the GPU dropped it (Windows
+after a lock screen or a display change), the window's scale changed
+(another screen, zoom), it was freed or its window closed: free it, make
+it again and draw into it again.
+---
+struct Canvas : Image {
+    _win: Int
+    _scale: Double
+    _gen: Int
+
+    define __init(self, h: Int, win: Int) -> void {
+        super().__init(h)
+        self._win = win
+        self._scale = scale_raw(win)
+        self._gen = canvas_gen_raw()
+    }
+
+    --- True while it still holds what was drawn into it (see above). ---
+    define ok(self) -> Bool {
+        if self._h < 0 or self._gen != canvas_gen_raw() or self._scale != scale_raw(self._win) { return false }
+        wh := image_size_raw(self._h)                        // (its window closed: no one's)
+        return Int(wh[0]) > 0
+    }
+}
+
 // ===== Windows =====
 // The pointers by SDL's system cursor number.
 _POINTERS: List = ["arrow", "text", "wait", "crosshair", "progress", "resize_nwse", "resize_nesw", "resize_ew", "resize_ns", "move", "not_allowed", "hand"]
@@ -711,6 +745,41 @@ struct Window {
     ---
     define image(self, img: Image, x: Int, y: Int, width: Int = -1, height: Int = -1, src_x: Int = 0, src_y: Int = 0, src_w: Int = -1, src_h: Int = -1, alpha: Int = 255) -> void {
         image_draw_raw(self._h, img._h, x, y, width, height, src_x, src_y, src_w, src_h, alpha)
+    }
+
+    ---
+    A `Canvas` of `width` x `height` (logical pixels) to draw into, then
+    draw here — transparent until something is drawn into it.
+    @throws WindowError if this window's renderer can't draw into images.
+    @example
+    mini := w.canvas(100, 400)
+    w.draw_into(mini)
+    w.rect(0, 0, 100, 2, window.gray())
+    w.draw_into(null)
+    // each frame:
+    w.image(mini, 600, 0)
+    ---
+    define canvas(self, width: Int, height: Int) -> Canvas {
+        h := canvas_new_raw(self._h, width, height)
+        if h < 0 { throw WindowError("window: can't make a canvas: " + error()) }
+        return Canvas(h, self._h)
+    }
+
+    ---
+    Draw into `c` from now on — `rect`, `text`, `image`... at its own
+    coordinates (0, 0 its top-left), `clip` inside it; `clear`: made
+    transparent first. `null`: into the window again (`present` does that
+    too). It's what made it `ok()` again.
+    ---
+    define draw_into(self, c: Canvas, clear: Bool = true) -> void {
+        if c == null {
+            canvas_target_raw(self._h, -1, 0)
+            return
+        }
+        if c._h < 0 or canvas_target_raw(self._h, c._h, clear ? 1 : 0) == 0 {
+            throw WindowError("window: can't draw into that canvas (freed, or another window's)")
+        }
+        c._gen = canvas_gen_raw()
     }
 
     --- Show everything drawn since the last `present`. ---

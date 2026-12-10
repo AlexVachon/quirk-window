@@ -44,6 +44,7 @@ window.run(window.open("Follow the mouse", 800, 600), frame)
 | `w.events()` / `w.wait_event(timeout_ms)` | `Event`s: `kind` = `close`, `key_down` / `key_up` (`key`, `shift`, `ctrl`...), `text`, `mouse_move` / `mouse_down` / `mouse_up` (`x`, `y`, `button`; `shift` / `ctrl` / `alt` / `meta` held), `wheel`, `resize`, `focus`, `blur`, `compose` (an input method composing: `text`, `cursor`, `length`) |
 | `w.clear`, `rect`, `line`, `point`, `circle`, `text`, `image` | Drawing; `present()` shows the frame. `image(img, x, y, width=, height=, src_x=, src_y=, src_w=, src_h=, alpha=)` scales, crops (sprite sheets) and fades |
 | `w.load_image(path)` | An `Image` from PNG (with transparency), JPEG, BMP, GIF (first frame) or TGA |
+| `w.canvas(width, height)`, `w.draw_into(c)` / `draw_into(null)` | A `Canvas`: an image to draw into once (at the window's resolution) and draw with `image` each frame — what doesn't change every frame; `c.ok()` false once it must be drawn again (the GPU lost it, the scale changed) |
 | `w.width()`, `height()`, `mouse()`, `key_down(name)`, `set_title`, `close`, `is_open` | Window state |
 | `w.keep_open`, `w.on_close` | Handle the close button yourself ("save changes?"); `fn()` run just before it closes, its size and place still readable |
 | `w.set_size(width, height)`, `position()`, `move(x, y)`, `center()` | Its size (logical pixels; a `resize` event follows) and place on the screen |
