@@ -113,3 +113,29 @@ define test_not_ok_once_freed_or_zoomed() -> void {
     test.assert_throws(fn() { w.draw_into(c) })
     w.close()
 }
+
+// window 1.18.0: part of a canvas made transparent again (erase), the rest kept.
+define test_erase_makes_part_of_a_canvas_transparent() -> void {
+    if not window.available() { return }
+    w := window.open("erase", 100, 60, headless=true)
+    c := w.canvas(40, 40)
+    w.draw_into(c)
+    w.rect(0, 0, 40, 40, window.red())
+    w.draw_into(null)
+    w.draw_into(c, clear=false)
+    w.erase(0, 10, 40, 10)
+    w.rect(5, 12, 4, 4, window.green())                  // (drawn in the strip again)
+    w.draw_into(null)
+    w.clear(window.blue())
+    w.image(c, 0, 0)
+    test.assert_eq(w.pixel(20, 5), _rgb(window.red()))
+    test.assert_eq(w.pixel(20, 15), _rgb(window.blue()))      // (erased: the window shows through)
+    test.assert_eq(w.pixel(6, 13), _rgb(window.green()))
+    test.assert_eq(w.pixel(20, 25), _rgb(window.red()))
+    // A part of the canvas drawn (src_y): its lines from there.
+    w.clear(window.blue())
+    w.image(c, 50, 0, width=40, height=20, src_x=0, src_y=10, src_w=40, src_h=20)
+    test.assert_eq(w.pixel(60, 5), _rgb(window.blue()))
+    test.assert_eq(w.pixel(60, 15), _rgb(window.red()))
+    w.close()
+}

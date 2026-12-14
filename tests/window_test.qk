@@ -669,3 +669,11 @@ define test_smooth_shapes_clipped() -> void {
     test.assert_eq(w.pixel(70, 30), 0)                        // (past the clip)
     w.close()
 }
+
+// window 1.18.0: what draws the window (headless: SDL's software renderer).
+define test_renderer_says_what_draws_it() -> void {
+    if not window.available() { return }
+    w := window.open("renderer", 40, 30, headless=true)
+    test.assert_eq(w.renderer(), "software")
+    w.close()
+}

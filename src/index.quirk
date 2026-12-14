@@ -66,6 +66,8 @@ extern define is_open_raw(h: Int) -> Bool
 extern define next_event_raw(h: Int, timeout_ms: Int) -> List
 extern define clear_raw(h: Int, color: Int) -> void
 extern define rect_raw(h: Int, x: Int, y: Int, w: Int, hh: Int, color: Int, fill: Int) -> void
+extern define erase_raw(h: Int, x: Int, y: Int, w: Int, hh: Int) -> void
+extern define renderer_raw(h: Int) -> String
 extern define line_raw(h: Int, x1: Int, y1: Int, x2: Int, y2: Int, color: Int) -> void
 extern define point_raw(h: Int, x: Int, y: Int, color: Int) -> void
 extern define circle_raw(h: Int, cx: Int, cy: Int, r: Int, color: Int, fill: Int) -> void
@@ -655,6 +657,16 @@ struct Window {
         clear_raw(self._h, color)
     }
 
+    ---
+    Make a rectangle transparent again — in a `Canvas` (drawn into), to
+    draw part of it again without clearing all of it. (Drawing a
+    transparent colour changes nothing: colours are blended over what's
+    there.) In the window itself it's black.
+    ---
+    define erase(self, x: Int, y: Int, width: Int, height: Int) -> void {
+        erase_raw(self._h, x, y, width, height)
+    }
+
     --- A rectangle with its top-left corner at (x, y); `fill=false` draws the outline. ---
     define rect(self, x: Int, y: Int, width: Int, height: Int, color: Int, fill: Bool = true) -> void {
         f := 0
@@ -780,6 +792,15 @@ struct Window {
             throw WindowError("window: can't draw into that canvas (freed, or another window's)")
         }
         c._gen = canvas_gen_raw()
+    }
+
+    ---
+    What draws it: SDL's renderer — "direct3d11", "opengl", "metal",
+    "software"…; " (software)" added when a GPU one isn't (no driver for
+    it: everything drawn by the processor, slower).
+    ---
+    define renderer(self) -> String {
+        return renderer_raw(self._h)
     }
 
     --- Show everything drawn since the last `present`. ---
