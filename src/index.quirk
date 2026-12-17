@@ -57,6 +57,9 @@ window.run(window.open("Follow the mouse", 800, 600), frame)
 from typing.primitives.string use { String }
 from typing.collections.list use { List }
 from typing.exceptions.types use { RuntimeError, ValueError }
+use fs
+use sys
+use process
 
 extern define available() -> Bool
 extern define error() -> String
@@ -149,6 +152,108 @@ define clipboard() -> String {
 --- Put `text` on the clipboard (see `clipboard()`). ---
 define set_clipboard(text: String) -> void {
     set_clipboard_raw(text)
+}
+
+// A picture put by set_clipboard_image (tests): clipboard_image gives it, not the system's.
+_own_image := ""
+
+---
+The picture on the system clipboard (a screenshot, an image copied in a
+browser) as a PNG file's bytes, "" if there's none. Read with the
+platform's own tool: PowerShell on Windows (and from WSL), `osascript` on
+macOS, `wl-paste` or `xclip` on Linux. Takes a moment (up to a second
+for PowerShell), so ask for it on a paste, not every frame.
+@example
+png := window.clipboard_image()
+if png != "" { fs.write_text("pasted.png", png) }
+---
+define clipboard_image() -> String {
+    if _own_image != "" { return _own_image }
+    path := fs.temp_file(prefix="quirk-clip-", suffix=".png")
+    got := false
+    try {
+        got = _clipboard_image_to(path)
+    } catch (e: Exception) {
+        got = false
+    }
+    out := ""
+    if got and fs.is_file(path) and fs.size(path) > 8 {
+        out = fs.read_text(path)
+        if out.length() < 8 or out.substring(1, 4) != "PNG" { out = "" }        // (a PNG: "\\x89PNG...")
+    }
+    try {
+        fs.remove(path)
+    } catch (e: Exception) {
+    }
+    return out
+}
+
+---
+Make `png` (a PNG file's bytes; "" none) the picture `clipboard_image()`
+gives, in place of the system clipboard's — this program's own, the
+system's isn't changed (for tests).
+---
+define set_clipboard_image(png: String) -> void {
+    _own_image = png
+}
+
+// The clipboard's picture written to `path` as a PNG; whether there was one.
+define _clipboard_image_to(path: String) -> Bool {
+    platform := sys.platform()
+    if platform == "win32" { return _ps_image(["powershell.exe"], path) }
+    if platform == "darwin" {
+        script := ["set f to open for access POSIX file \"" + path + "\" with write permission",
+                   "try", "write (the clipboard as «class PNGf») to f", "close access f",
+                   "on error", "close access f", "error number 1", "end try"]
+        args := ["osascript"]
+        for l in script { args.append_all(["-e", String(l)]) }
+        return process.run(args, timeout_ms=5000).code == 0
+    }
+    if sys.getenv("WAYLAND_DISPLAY") != "" and _has("wl-paste") {
+        types := process.run(["wl-paste", "--list-types"], timeout_ms=3000)
+        if types.code == 0 and types.stdout.contains("image/png") {
+            return process.run(["sh", "-c", "wl-paste --no-newline --type image/png > \"\$1\"", "sh", path], timeout_ms=5000).code == 0
+        }
+    }
+    if sys.getenv("DISPLAY") != "" and _has("xclip") {
+        types := process.run(["xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"], timeout_ms=3000)
+        if types.code == 0 and types.stdout.contains("image/png") {
+            return process.run(["sh", "-c", "xclip -selection clipboard -t image/png -o > \"\$1\"", "sh", path], timeout_ms=5000).code == 0
+        }
+    }
+    if _in_wsl() and _has("powershell.exe") and _has("wslpath") {    // (WSLg's clipboard: text only)
+        win := process.run(["wslpath", "-w", path], timeout_ms=3000)
+        if win.code == 0 { return _ps_image(["powershell.exe"], win.stdout.trim()) }
+    }
+    return false
+}
+
+// Windows' clipboard picture saved as a PNG at `path` (a Windows path) by PowerShell.
+define _ps_image(ps: List, path: String) -> Bool {
+    script := "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; "
+              + "\$i = [System.Windows.Forms.Clipboard]::GetImage(); "
+              + "if (\$i -eq \$null) { exit 1 }; \$i.Save('" + path.replace("'", "''") + "', [System.Drawing.Imaging.ImageFormat]::Png); exit 0"
+    args := []
+    args.append_all(ps)
+    args.append_all(["-NoProfile", "-NonInteractive", "-STA", "-Command", script])
+    return process.run(args, timeout_ms=8000).code == 0
+}
+
+define _has(tool: String) -> Bool {
+    try {
+        return process.run(["sh", "-c", "command -v \"\$1\" >/dev/null", "sh", tool], timeout_ms=2000).code == 0
+    } catch (e: Exception) {
+        return false
+    }
+}
+
+define _in_wsl() -> Bool {
+    if sys.platform() != "linux" { return false }
+    try {
+        return fs.read_text("/proc/version").lower().contains("microsoft")
+    } catch (e: Exception) {
+        return false
+    }
 }
 
 --- Thrown when a window can't be opened (no SDL2, no display, ...). ---

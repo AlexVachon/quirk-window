@@ -54,6 +54,8 @@ window.run(window.open("Follow the mouse", 800, 600), frame)
 | `w.set_pointer(name)`, `pointer()` | The mouse pointer: `arrow`, `text` (I-beam), `hand`, `wait`, `progress`, `crosshair`, `move`, `not_allowed`, `resize_ew` / `resize_ns` / `resize_nwse` / `resize_nesw` |
 | `w.clip(x, y, width, height)`, `w.unclip()` | Only draw inside a rectangle (scrolling areas, panels) |
 | `window.clipboard()`, `window.set_clipboard(text)` | Copy and paste through the system clipboard |
+| `window.clipboard_image()` | The clipboard's picture (a screenshot) as a PNG's bytes, `""` if none — read with PowerShell (Windows, WSL), `osascript` (macOS), `wl-paste` / `xclip` (Linux) |
+| `window.set_clipboard_image(png)` | The picture `clipboard_image()` gives from now, this program's own (tests) |
 | `window.load_font(path, size, fallback=true)` → `Font` | A TrueType / OpenType font; `w.text(..., font=f)`, `f.width(text)`, `f.ascent`, `f.descent`, `f.line_height`, `f.covers(text)`. UTF-8 text: characters the font lacks (CJK, Hangul, Arabic, Hebrew, Thai...) come from installed system fonts, or ones you add with `f.add_fallback(path)` |
 | `window.is_rtl(text)`, `window.has_rtl(text)`; `f.caret_x(text, i)`, `f.index_at(text, x)`, `f.selection(text, a, b)` | Right-to-left text: Hebrew and Arabic are drawn in visual order (Unicode bidi), Arabic letters joined; carets, clicks and selections for text fields |
 | `w.text_input_area(x, y, width, height)` | Where the cursor is, so an input method's candidate list opens next to it (see the `compose` event) |

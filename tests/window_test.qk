@@ -278,6 +278,14 @@ define test_clipboard_round_trip() -> void {
     test.assert_eq(window.clipboard(), "")
 }
 
+// A picture on the clipboard (v1.19.0): this program's own when one is set.
+define test_clipboard_image_own() -> void {
+    png := fs.read_text(images + "rgba.png")
+    window.set_clipboard_image(png)
+    test.assert_eq(window.clipboard_image(), png)
+    window.set_clipboard_image("")
+}
+
 // ───── TrueType fonts (v1.3.0) ─────
 // A font that's usually installed; the font tests skip when none is.
 define system_font() -> String {
