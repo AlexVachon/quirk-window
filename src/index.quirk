@@ -483,6 +483,8 @@ define _event(raw: List) -> Event {
 
 // ===== Fonts =====
 
+_fonts: Map = {}            // "path|size" -> the Font load_font gave for it (until freed)
+
 ---
 A TrueType / OpenType font at one pixel size (`window.load_font`). Pass
 it to `Window.text(..., font=f)`. Text is UTF-8 — any character the font
@@ -511,8 +513,12 @@ struct Font {
         return font_text_width_raw(self._h, text)
     }
 
-    --- Release the font. Drawing with it afterwards does nothing. ---
+    --- Release the font (load_font gives a new one for its file and size next time). Drawing with it afterwards does nothing. ---
     define free(self) -> void {
+        for k in _fonts.keys() {
+            f: Font = _fonts[String(k)]
+            if f._h == self._h { _fonts.remove(String(k)) }
+        }
         font_free_raw(self._h)
     }
 
@@ -574,16 +580,23 @@ Load a font file (`.ttf`, `.otf`, or the first font of a `.ttc`) at
 Korean, Arabic, Hebrew, Thai, symbols — come from the system's fonts
 (Noto, Microsoft YaHei, PingFang, ...: whichever are installed, read the
 first time one is needed); `fallback=false` turns that off. Add your own
-with `Font.add_fallback`.
+with `Font.add_fallback`. The same file at the same size is loaded once:
+a later call gives the same Font (a program can only hold 32 at a time;
+an app made again — tests — or a zoom back to a size doesn't load them
+anew), so `add_fallback` on it is for all its users.
 @throws WindowError if the file can't be read or isn't a font.
 @example
 f := window.load_font("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 18)
 w.text("Grüße — 東京 — ✓", 20, 20, window.white(), font=f)
 ---
 define load_font(path: String, size: Int, fallback: Bool = true) -> Font {
+    key := path + "|" + String(size) + (fallback ? "" : "|alone")
+    if _fonts.has(key) { return _fonts[key] }
     h := font_load_raw(path, size, fallback ? 1 : 0)
     if h < 0 { throw WindowError("window: can't load font '" + path + "': " + error()) }
-    return Font(h, size)
+    f := Font(h, size)
+    _fonts[key] = f
+    return f
 }
 
 ---
