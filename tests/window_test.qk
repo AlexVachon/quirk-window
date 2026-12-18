@@ -686,8 +686,9 @@ define test_renderer_says_what_draws_it() -> void {
     w.close()
 }
 
-// A file at a size loaded once: the same Font again (many apps in one
-// program — tests — don't run out of the 32); freed: a new one next time.
+// A file at a size loaded once while in use: the same Font again (many
+// apps in one program — tests — don't run out of the 32); released once
+// each that got it has freed it.
 define test_fonts_loaded_once() -> void {
     path := system_font()
     if path == "" { return }
@@ -698,10 +699,10 @@ define test_fonts_loaded_once() -> void {
     test.assert_true(window.load_font(path, 17, fallback=false)._h != a._h)
     k := 0
     while k < 40 {
-        window.load_font(path, 17)
+        window.load_font(path, 19)
         k = k + 1
     }
-    a.free()
-    c := window.load_font(path, 17)
-    test.assert_true(c.width("abc") > 0)
+    b.free()
+    test.assert_true(a.width("abc") > 0)                     // (a still has it)
+    test.assert_true(window.load_font(path, 17)._h == a._h)
 }

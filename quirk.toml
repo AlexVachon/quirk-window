@@ -1,5 +1,5 @@
 name          = "window"
-version       = "1.20.0"
+version       = "1.20.1"
 license       = "MIT"
 description   = "Open windows and draw in them: shapes, text (built-in or TrueType fonts), images, keyboard and mouse events, a frame loop."
 repository    = "github.com/AlexVachon/quirk-window"
